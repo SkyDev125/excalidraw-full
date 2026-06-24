@@ -19,6 +19,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -201,6 +202,9 @@ func setupSocketIO() *socketio.Server {
 	opts.SetMaxHttpBufferSize(5000000)
 	opts.SetPath("/socket.io")
 	opts.SetAllowEIO3(true)
+	connectionStateRecovery := &socketio.ConnectionStateRecovery{}
+	connectionStateRecovery.SetMaxDisconnectionDuration(int64(30 * time.Minute / time.Millisecond))
+	opts.SetConnectionStateRecovery(connectionStateRecovery)
 	opts.SetCors(&types.Cors{
 		Origin:      "*",
 		Credentials: true,

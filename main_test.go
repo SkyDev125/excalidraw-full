@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	socketio "github.com/zishang520/socket.io/v2/socket"
 )
@@ -27,5 +28,18 @@ func TestDedupeSocketIDs(t *testing.T) {
 		if got[i] != want[i] {
 			t.Fatalf("unexpected id at %d: got %q want %q", i, got[i], want[i])
 		}
+	}
+}
+
+func TestSetupSocketIOEnablesConnectionStateRecovery(t *testing.T) {
+	ioo := setupSocketIO()
+	recovery := ioo.Opts().GetRawConnectionStateRecovery()
+	if recovery == nil {
+		t.Fatalf("expected connection state recovery to be enabled")
+	}
+
+	wantMaxDisconnectionDuration := int64(30 * time.Minute / time.Millisecond)
+	if got := recovery.MaxDisconnectionDuration(); got != wantMaxDisconnectionDuration {
+		t.Fatalf("unexpected max disconnection duration: got %d want %d", got, wantMaxDisconnectionDuration)
 	}
 }
