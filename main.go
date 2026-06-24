@@ -109,7 +109,7 @@ func handleUI() http.HandlerFunc {
 			return
 		}
 
-		// 替换为请求的url对应的domain，使其在反向代理或不同域名下也能正常工作。
+		// Replace with the request host so it also works behind reverse proxies or custom domains.
 		backendHost := os.Getenv("EXCALIDRAW_BACKEND_HOST")
 		if backendHost == "" {
 			backendHost = r.Host
