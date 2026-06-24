@@ -42,6 +42,28 @@ type (
 	}
 )
 
+func containsRoom(rooms []socketio.Room, room socketio.Room) bool {
+	for _, currentRoom := range rooms {
+		if currentRoom == room {
+			return true
+		}
+	}
+	return false
+}
+
+func dedupeSocketIDs(ids []socketio.SocketId) []socketio.SocketId {
+	seen := make(map[socketio.SocketId]struct{}, len(ids))
+	uniqueIDs := make([]socketio.SocketId, 0, len(ids))
+	for _, id := range ids {
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		uniqueIDs = append(uniqueIDs, id)
+	}
+	return uniqueIDs
+}
+
 //go:embed all:frontend
 var assets embed.FS
 
@@ -190,25 +212,29 @@ func setupSocketIO() *socketio.Server {
 		me := socket.Id()
 		myRoom := socketio.Room(me)
 		ioo.To(myRoom).Emit("init-room")
-		utils.Log().Println("init room ", myRoom)
+		utils.Log().Printf("init room %v\n", myRoom)
 		socket.On("join-room", func(datas ...any) {
 			room := socketio.Room(datas[0].(string))
+			alreadyInRoom := containsRoom(socket.Rooms().Keys(), room)
 			utils.Log().Printf("Socket %v has joined %v\n", me, room)
-			socket.Join(room)
+			if !alreadyInRoom {
+				socket.Join(room)
+			}
 			ioo.In(room).FetchSockets()(func(usersInRoom []*socketio.RemoteSocket, _ error) {
-				if len(usersInRoom) <= 1 {
+				roomUsers := make([]socketio.SocketId, 0, len(usersInRoom))
+				for _, user := range usersInRoom {
+					roomUsers = append(roomUsers, user.Id())
+				}
+				newRoomUsers := dedupeSocketIDs(roomUsers)
+				if len(newRoomUsers) <= 1 {
 					ioo.To(myRoom).Emit("first-in-room")
-				} else {
+				} else if !alreadyInRoom {
 					utils.Log().Printf("emit new user %v in room %v\n", me, room)
 					socket.Broadcast().To(room).Emit("new-user", me)
 				}
 
 				// Inform all clients by new users.
-				newRoomUsers := []socketio.SocketId{}
-				for _, user := range usersInRoom {
-					newRoomUsers = append(newRoomUsers, user.Id())
-				}
-				utils.Log().Println(" room ", room, " has users ", newRoomUsers)
+				utils.Log().Printf("room %v has users %v\n", room, newRoomUsers)
 				ioo.In(room).Emit(
 					"room-user-change",
 					newRoomUsers,
@@ -234,13 +260,14 @@ func setupSocketIO() *socketio.Server {
 		socket.On("disconnecting", func(datas ...any) {
 			for _, currentRoom := range socket.Rooms().Keys() {
 				ioo.In(currentRoom).FetchSockets()(func(usersInRoom []*socketio.RemoteSocket, _ error) {
-					otherClients := []socketio.SocketId{}
+					otherClients := make([]socketio.SocketId, 0, len(usersInRoom))
 					utils.Log().Printf("disconnecting %v from room %v\n", me, currentRoom)
 					for _, userInRoom := range usersInRoom {
 						if userInRoom.Id() != me {
 							otherClients = append(otherClients, userInRoom.Id())
 						}
 					}
+					otherClients = dedupeSocketIDs(otherClients)
 					if len(otherClients) > 0 {
 						utils.Log().Printf("leaving user, room %v has users  %v\n", currentRoom, otherClients)
 						ioo.In(currentRoom).Emit(
