@@ -1,7 +1,5 @@
 # Excalidraw Full: Your Self-Hosted, Cloud-Ready Collaboration Platform
 
-[Chinese documentation](./README_zh.md)
-
 Excalidraw Full has evolved. It's no longer just a simple wrapper for Excalidraw, but a powerful, self-hosted collaboration platform with a "Bring Your Own Cloud" (BYOC) philosophy. It provides user authentication, multi-canvas management, and the unique ability to connect directly to your own cloud storage from the frontend.
 
 The core idea is to let the backend handle user identity while giving you, the user, full control over where your data is stored.
